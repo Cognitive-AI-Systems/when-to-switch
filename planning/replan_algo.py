@@ -5,6 +5,8 @@ from pogema import GridConfig
 
 from planning.astar_no_grid import AStar, INF
 
+_EMPTY_GRID = np.empty((0, 0), dtype=np.uint8)
+
 
 class RePlanBase:
     def __init__(self, use_best_move: bool = True, max_steps: int = INF, algo_source='c++', seed=None,
@@ -40,13 +42,22 @@ class RePlanBase:
             if obs[k]['xy'] == obs[k]['target_xy']:
                 action.append(None)
                 continue
-            obstacles = np.transpose(np.nonzero(obs[k]['obstacles']))
-            if self.ignore_other_agents:
-                other_agents = None
+            if hasattr(self.planner[k], 'update_obstacles_grid'):
+                agents_grid = _EMPTY_GRID if self.ignore_other_agents else obs[k]['agents']
+                self.planner[k].update_obstacles_grid(
+                    obs[k]['obstacles'],
+                    agents_grid,
+                    int(obs[k]['xy'][0]) - obs_radius,
+                    int(obs[k]['xy'][1]) - obs_radius,
+                )
             else:
-                other_agents = np.transpose(np.nonzero(obs[k]['agents']))
-            self.planner[k].update_obstacles(obstacles, other_agents,
-                                             (obs[k]['xy'][0] - obs_radius, obs[k]['xy'][1] - obs_radius))
+                obstacles = np.transpose(np.nonzero(obs[k]['obstacles']))
+                if self.ignore_other_agents:
+                    other_agents = None
+                else:
+                    other_agents = np.transpose(np.nonzero(obs[k]['agents']))
+                self.planner[k].update_obstacles(obstacles, other_agents,
+                                                 (obs[k]['xy'][0] - obs_radius, obs[k]['xy'][1] - obs_radius))
 
             if skip_agents and skip_agents[k]:
                 action.append(None)
